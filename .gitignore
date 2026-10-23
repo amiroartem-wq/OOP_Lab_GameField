@@ -1,0 +1,32 @@
+# Скрытые папки конфигурации и кеша Visual Studio
+.vs/
+.vscode/
+
+# Папки промежуточной и финальной сборки
+x64/
+x86/
+Debug/
+Release/
+bin/
+obj/
+
+# Скомпилированные исполняемые и объектные файлы
+*.exe
+*.obj
+*.o
+*.ilk
+*.pdb
+*.tlog
+*.log
+
+# Локальные пользовательские настройки студии
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Временные системные файлы Windows и дампы
+*.opendb
+*.db
+Thumbs.db
+[Dd]esktop.ini
