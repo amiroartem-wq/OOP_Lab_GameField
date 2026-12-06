@@ -1,40 +1,131 @@
 #include "Units.h"
+#include "Terrain.h"
+#include <algorithm>
+#include <atomic>
 #include <iostream>
+#include <limits>
 
-Unit::Unit(const std::string& unitName, int startX, int startY, int hp, int arm, int att)
-    : name(unitName), x(startX), y(startY), health(hp), armor(arm), attack(att) {
-}
+namespace {
+    UnitId nextUnitId() {
+        static std::atomic<UnitId> next{1};
+        return next.fetch_add(1, std::memory_order_relaxed);
+    }
 
-void Unit::takeDamage(int rawDamage) {
-    int actualDamage = rawDamage - armor.getValue();
-    if (actualDamage > 0) {
-        health.decrease(actualDamage);
+    int addStat(int first, int second) {
+        return static_cast<int>(std::min<std::int64_t>(
+            static_cast<std::int64_t>(first) + std::max(0, second),
+            std::numeric_limits<int>::max()));
     }
 }
 
+Unit::Unit(const std::string& unitName, int startX, int startY, int hp, int arm, int att)
+    : id(nextUnitId()), name(unitName), x(startX), y(startY), health(hp), armor(arm), attack(att) {}
+
+Unit::Unit(const Unit& other)
+    : id(nextUnitId()), name(other.name), x(other.x), y(other.y), health(other.health),
+      armor(other.armor), attack(other.attack), resources(other.resources), buff(other.buff),
+      movementDelay(other.movementDelay) {}
+
+void Unit::takeDamage(int rawDamage) noexcept {
+    const int oldHealth = health.getCurrent();
+    health.decrease(Attack(rawDamage).calculateDamage(getEffectiveArmor()));
+    const int lostHealth = oldHealth - health.getCurrent();
+    if (lostHealth > 0) {
+        notify(UnitEventType::Damaged, lostHealth);
+        if (!isAlive()) {
+            notify(UnitEventType::Destroyed);
+            observers.clear();
+        }
+    }
+}
+
+void Unit::heal(int amount) noexcept {
+    if (isAlive()) {
+        health.increase(amount);
+    }
+}
+
+void Unit::addResources(int amount) noexcept {
+    if (isAlive()) {
+        resources += std::clamp<std::int64_t>(
+            amount, 0, std::numeric_limits<std::int64_t>::max() - resources);
+    }
+}
+
+void Unit::applyBuff(int attackBonus, int defenseBonus, int turns) noexcept {
+    if (isAlive() && turns > 0) {
+        buff = {std::max(0, attackBonus), std::max(0, defenseBonus), turns};
+    }
+}
+
+void Unit::advanceTurn() noexcept {
+    if (buff.turns > 0 && --buff.turns == 0) {
+        buff = {};
+    }
+    if (movementDelay > 0) {
+        --movementDelay;
+    }
+}
+
+int Unit::getEffectiveAttack() const {
+    return addStat(attack.getValue(), buff.attack);
+}
+
+int Unit::getEffectiveArmor() const {
+    const int terrainDefense = standingOn ? standingOn->defenseBonus(*this) : 0;
+    return addStat(addStat(armor.getValue(), buff.defense), terrainDefense);
+}
+
 void Unit::setPosition(int newX, int newY) {
-    x = newX;
-    y = newY;
-}
-
-int Unit::getX() const {
-    return x;
-}
-
-int Unit::getY() const {
-    return y;
-}
-
-bool Unit::isAlive() const {
-    return health.isAlive();
+    if (!standingOn) {
+        x = newX;
+        y = newY;
+    }
 }
 
 void Unit::printStatus() const {
     std::cout << "[" << getType() << "] " << name
         << " (X:" << x << ", Y:" << y << ") | HP: "
         << health.getCurrent() << "/" << health.getMax()
-        << " | Armor: " << armor.getValue()
-        << " | Attack: " << attack.getValue() << "\n";
+        << " | Armor: " << getEffectiveArmor()
+        << " | Attack: " << getEffectiveAttack() << "\n";
+}
+
+void Unit::subscribe(const std::shared_ptr<IObserver>& observer) {
+    if (!isAlive() || !observer) {
+        return;
+    }
+    for (const auto& registered : observers) {
+        if (registered.lock() == observer) {
+            return;
+        }
+    }
+    observers.emplace_back(observer);
+}
+
+void Unit::unsubscribe(const IObserver& observer) noexcept {
+    for (auto& registered : observers) {
+        auto subscriber = registered.lock();
+        if (subscriber.get() == &observer) {
+            registered.reset();
+            subscriber->onUnitEvent({UnitEventType::Detached, id, 0,
+                                     std::chrono::system_clock::now()});
+            return;
+        }
+    }
+}
+
+void Unit::notify(UnitEventType type, int damage) noexcept {
+    const UnitEvent event{type, id, damage, std::chrono::system_clock::now()};
+   
+    const auto count = observers.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        if (const auto observer = observers[i].lock()) {
+            observer->onUnitEvent(event);
+        }
+    }
+    observers.erase(std::remove_if(observers.begin(), observers.end(),
+        [](const auto& observer) { return observer.expired(); }), observers.end());
 }
 
 Swordsman::Swordsman(int startX, int startY)

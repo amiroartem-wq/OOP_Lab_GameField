@@ -8,6 +8,7 @@ private:
 public:
     Health(int hp);
     void decrease(int amount);
+    void increase(int amount);
     int getCurrent() const;
     int getMax() const;
     bool isAlive() const;

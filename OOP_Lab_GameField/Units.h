@@ -1,44 +1,92 @@
 #pragma once
 #include <string>
+#include <vector>
 #include "Attributes.h"
+#include "UnitEvents.h"
 
-class Unit {
+enum class UnitCategory { Infantry, Archer, Cavalry };
+
+class GameField;
+class Terrain;
+
+class Unit : public IObservable {
+    friend class GameField;
+
+public:
+    Unit(const std::string& unitName, int startX, int startY, int hp, int arm, int att);
+    Unit& operator=(const Unit&) = delete;
+    ~Unit() override = default;
+
+    void takeDamage(int rawDamage) noexcept;
+    void heal(int amount) noexcept;
+    void addResources(int amount) noexcept;
+    void applyBuff(int attackBonus, int defenseBonus, int turns) noexcept;
+    void advanceTurn() noexcept;
+
+    // Once placed, only GameField may change the unit's position.
+    void setPosition(int newX, int newY);
+    UnitId getId() const { return id; }
+    int getX() const { return x; }
+    int getY() const { return y; }
+    const Health& getHealth() const { return health; }
+    const Armor& getArmor() const { return armor; }
+    const Attack& getAttack() const { return attack; }
+    std::int64_t getResources() const { return resources; }
+    int getEffectiveAttack() const;
+    int getEffectiveArmor() const;
+    int getBuffTurns() const { return buff.turns; }
+    int getMovementDelay() const { return movementDelay; }
+    bool isAlive() const { return health.isAlive(); }
+    void printStatus() const;
+
+    void subscribe(const std::shared_ptr<IObserver>& observer) override;
+    void unsubscribe(const IObserver& observer) noexcept override;
+
+    virtual UnitCategory getCategory() const = 0;
+    virtual std::string getType() const = 0;
+    virtual Unit* clone() const = 0;
+
 protected:
+    Unit(const Unit& other);
+    void notify(UnitEventType type, int damage = 0) noexcept override;
+
+private:
+    struct Buff {
+        int attack = 0;
+        int defense = 0;
+        int turns = 0;
+    };
+
+    const UnitId id;
     std::string name;
     int x;
     int y;
     Health health;
     Armor armor;
     Attack attack;
-
-public:
-    Unit(const std::string& unitName, int startX, int startY, int hp, int arm, int att);
-    virtual ~Unit() = default;
-
-    void takeDamage(int rawDamage);
-    void setPosition(int newX, int newY);
-    int getX() const;
-    int getY() const;
-    bool isAlive() const;
-    void printStatus() const;
-
-    virtual std::string getType() const = 0;
-    virtual Unit* clone() const = 0;
+    std::int64_t resources = 0;
+    Buff buff;
+    int movementDelay = 0;
+    const Terrain* standingOn = nullptr;
+    std::vector<std::weak_ptr<IObserver>> observers;
 };
 
 class Infantry : public Unit {
 public:
     using Unit::Unit;
+    UnitCategory getCategory() const override { return UnitCategory::Infantry; }
 };
 
 class Archer : public Unit {
 public:
     using Unit::Unit;
+    UnitCategory getCategory() const override { return UnitCategory::Archer; }
 };
 
 class Cavalry : public Unit {
 public:
     using Unit::Unit;
+    UnitCategory getCategory() const override { return UnitCategory::Cavalry; }
 };
 
 class Swordsman : public Infantry {
