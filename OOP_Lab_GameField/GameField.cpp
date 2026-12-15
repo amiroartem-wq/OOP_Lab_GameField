@@ -69,11 +69,33 @@ bool GameField::baseAt(int x, int y) const {
     return base && base->getX() == x && base->getY() == y;
 }
 
+bool GameField::buildingAt(int x, int y) const {
+    return base && base->hasBuildingAt(x, y);
+}
+
+bool GameField::isFree(int x, int y) const {
+    return terrain.contains(x, y) && !baseAt(x, y) && !buildingAt(x, y) && !getUnit(x, y);
+}
+
+bool GameField::isEmptyPlain(int x, int y) const {
+    return isFree(x, y) && !terrain.getNeutralObjectAt(x, y) &&
+        terrain.getTerrainAt(x, y)->canBuild();
+}
+
+Unit* GameField::findUnit(UnitId id) const {
+    for (Unit* unit : *this) {
+        if (unit->getId() == id) {
+            return unit;
+        }
+    }
+    return nullptr;
+}
+
 bool GameField::canAddUnit(const Unit& unit) const {
     const int x = unit.getX();
     const int y = unit.getY();
     const Terrain* cell = terrain.getTerrainAt(x, y);
-    return !unit.standingOn && cell && !baseAt(x, y) && !getUnit(x, y) &&
+    return !unit.standingOn && cell && isFree(x, y) &&
         cell->canEnter(unit) && getSize() < maxUnits;
 }
 
@@ -93,6 +115,10 @@ bool GameField::addUnit(Unit* unit) {
 }
 
 void GameField::display() const {
+    display(std::cout);
+}
+
+void GameField::display(std::ostream& out) const {
     for (int y = 0; y < terrain.height; ++y) {
         for (int x = 0; x < terrain.width; ++x) {
             const Unit* unit = getUnit(x, y);
@@ -102,12 +128,14 @@ void GameField::display() const {
                 symbol = unit->getType().front();
             } else if (baseAt(x, y)) {
                 symbol = 'B';
+            } else if (buildingAt(x, y)) {
+                symbol = 'K';
             } else if (object && object->symbol() != '-') {
                 symbol = object->symbol();
             }
-            std::cout << symbol << ' ';
+            out << symbol << ' ';
         }
-        std::cout << '\n';
+        out << '\n';
     }
 }
 
@@ -160,7 +188,7 @@ void GameField::clear() {
 bool GameField::moveUnit(int fromX, int fromY, int toX, int toY) {
     Unit* unit = getUnit(fromX, fromY);
     const Terrain* target = terrain.getTerrainAt(toX, toY);
-    if (!unit || !target || getUnit(toX, toY) || baseAt(toX, toY) ||
+    if (!unit || !target || !isFree(toX, toY) ||
         unit->movementDelay > 0 || !target->canEnter(*unit)) {
         return false;
     }
@@ -192,11 +220,11 @@ Base* GameField::placeBase(int x, int y, int hp, int defenseLevel, int limit, in
 }
 
 bool GameField::setTerrain(int x, int y, TerrainKind kind) {
-    return terrain.setTerrain(x, y, kind, getUnit(x, y));
+    return !buildingAt(x, y) && terrain.setTerrain(x, y, kind, getUnit(x, y));
 }
 
 bool GameField::placeObject(int x, int y, std::unique_ptr<NeutralObject> object) {
-    return !baseAt(x, y) && terrain.placeObject(x, y, std::move(object));
+    return !baseAt(x, y) && !buildingAt(x, y) && terrain.placeObject(x, y, std::move(object));
 }
 
 bool GameField::interactAt(int x, int y) {

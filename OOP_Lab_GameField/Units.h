@@ -20,6 +20,8 @@ public:
     void takeDamage(int rawDamage) noexcept;
     void heal(int amount) noexcept;
     void addResources(int amount) noexcept;
+    std::int64_t takeResources() noexcept;
+    void improveAttack(int amount) noexcept;
     void applyBuff(int attackBonus, int defenseBonus, int turns) noexcept;
     void advanceTurn() noexcept;
 

@@ -1,4 +1,5 @@
 #pragma once
+#include <iosfwd>
 #include <memory>
 #include <vector>
 #include "TerrainMap.h"
@@ -24,6 +25,10 @@ public:
     // On success the field takes ownership. On failure ownership stays with the caller.
     bool addUnit(Unit* unit);
     void display() const;
+    void display(std::ostream& out) const;
+    Unit* findUnit(UnitId id) const;
+    bool isEmptyPlain(int x, int y) const;
+    bool isFree(int x, int y) const;
     bool removeUnit(int x, int y);
     Unit* getUnit(int x, int y) const;
     int getSize() const;
@@ -46,6 +51,7 @@ public:
     GameFieldIterator end() const;
 
 private:
+    bool buildingAt(int x, int y) const;
     bool baseAt(int x, int y) const;
     bool canAddUnit(const Unit& unit) const;
     void placeUnit(std::unique_ptr<Unit> unit) noexcept;

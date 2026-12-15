@@ -131,6 +131,11 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="GameFacade.cpp" />
+    <ClCompile Include="GameMediator.cpp" />
+    <ClCompile Include="Handler.cpp" />
+    <ClCompile Include="Lab2Demo.cpp" />
+    <ClCompile Include="Lab3Checks.cpp" />
     <ClCompile Include="Base.cpp" />
     <ClCompile Include="Lab1Demo.cpp" />
     <ClCompile Include="LabChecks.cpp" />
@@ -144,6 +149,10 @@
     <ClCompile Include="Units.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Commands.h" />
+    <ClInclude Include="GameFacade.h" />
+    <ClInclude Include="GameMediator.h" />
+    <ClInclude Include="Handler.h" />
     <ClInclude Include="Base.h" />
     <ClInclude Include="LabChecks.h" />
     <ClInclude Include="NeutralObjects.h" />

@@ -52,6 +52,16 @@ void Unit::addResources(int amount) noexcept {
     }
 }
 
+std::int64_t Unit::takeResources() noexcept {
+    const std::int64_t amount = resources;
+    resources = 0;
+    return amount;
+}
+
+void Unit::improveAttack(int amount) noexcept {
+    attack = Attack(addStat(attack.getValue(), amount));
+}
+
 void Unit::applyBuff(int attackBonus, int defenseBonus, int turns) noexcept {
     if (isAlive() && turns > 0) {
         buff = {std::max(0, attackBonus), std::max(0, defenseBonus), turns};
@@ -117,7 +127,7 @@ void Unit::unsubscribe(const IObserver& observer) noexcept {
 
 void Unit::notify(UnitEventType type, int damage) noexcept {
     const UnitEvent event{type, id, damage, std::chrono::system_clock::now()};
-   
+    // Callbacks may change subscriptions. New ones start with the next event.
     const auto count = observers.size();
     for (std::size_t i = 0; i < count; ++i) {
         if (const auto observer = observers[i].lock()) {

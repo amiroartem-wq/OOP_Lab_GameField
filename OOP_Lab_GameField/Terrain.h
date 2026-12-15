@@ -10,6 +10,7 @@ public:
     virtual bool canEnter(const Unit& unit) const noexcept = 0;
     virtual double speedMultiplier(const Unit& unit) const noexcept = 0;
     virtual int defenseBonus(const Unit& unit) const noexcept = 0;
+    virtual bool canBuild() const noexcept { return false; }
     virtual char symbol() const noexcept = 0;
 };
 
@@ -19,6 +20,7 @@ public:
     bool canEnter(const Unit& unit) const noexcept override;
     double speedMultiplier(const Unit& unit) const noexcept override;
     int defenseBonus(const Unit& unit) const noexcept override;
+    bool canBuild() const noexcept override { return terrain->canBuild(); }
     char symbol() const noexcept override;
 
 private:

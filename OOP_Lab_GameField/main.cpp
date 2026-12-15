@@ -1,6 +1,4 @@
-#include "Base.h"
-#include "Factories.h"
-#include "GameField.h"
+#include "GameFacade.h"
 #include "LabChecks.h"
 #include <iostream>
 #include <stdexcept>
@@ -11,98 +9,96 @@
 #include <windows.h>
 #endif
 
+using std::cout;
+using std::string;
+
 namespace {
-    void require(bool success, const char* operation) {
-        if (!success) {
-            throw std::runtime_error(operation);
-        }
+    Result runCommand(GameFacade& game, const string& input) {
+        cout << "> " << input << '\n';
+        Result result = game.processInput(input);
+        if (!result.ok) cout << "Отказ. ";
+        cout << result.message << '\n';
+        return result;
     }
 
-    void demonstrate() {
-        InfantryFactory barracks;
-        ArcherFactory range;
-        CavalryFactory stable;
-        GameField field(6, 3, 5);
-
-        std::cout << "1. База и прежние фабрики\n";
-        Base* base = field.placeBase(0, 0, 200, 12, 3, 80);
-        require(base, "placeBase");
-        Unit* sword = base->createUnit(barracks, 1, 1, 0);
-        Unit* bow = base->createUnit(range, 1, 2, 0);
-        Unit* horse = base->createUnit(stable, 1, 3, 0);
-        require(sword && bow && horse, "createUnit");
-        const UnitId swordId = sword->getId();
-        const bool full = !base->createUnit(barracks, 2, 5, 0);
-        require(full, "base limit");
-        std::cout << "После трёх наймов в запасе " << base->getResources()
-                  << ". Четвёртый наём отклонён.\n";
-
-        require(field.setTerrain(4, 0, TerrainKind::Forest), "forest");
-        require(field.setTerrain(3, 1, TerrainKind::Swamp), "swamp");
-        require(field.placeObject(1, 0, std::make_unique<TreasureChest>()), "chest");
-        require(field.placeObject(1, 1, std::make_unique<Trap>()), "trap");
-        require(field.placeObject(1, 2, std::make_unique<EnergySource>()), "source");
-        require(field.placeObject(2, 1, std::make_unique<Altar>()), "altar");
-        field.display();
-
-        std::cout << "\n2. Проход и задержка движения\n";
-        require(!field.moveUnit(3, 0, 4, 0), "forest must block cavalry");
-        std::cout << "Лес отклонил всадника. Координаты (" << horse->getX()
-                  << ", " << horse->getY() << ").\n";
-        require(field.moveUnit(2, 0, 4, 0), "archer enters forest");
-        const Terrain& forest = *field.getTerrainMap().getTerrainAt(4, 0);
-        std::cout << "Лучник в лесу. Скорость ×" << forest.speedMultiplier(*bow)
-                  << ", защита " << bow->getEffectiveArmor() << ".\n";
-        require(field.moveUnit(3, 0, 3, 1), "cavalry enters swamp");
-        require(!field.moveUnit(3, 1, 3, 2), "swamp delay");
-        std::cout << "Всадник в болоте ждёт " << horse->getMovementDelay() << " хода.\n";
-        while (horse->getMovementDelay() > 0) {
-            field.advanceTurn();
+    
+    Result show(GameFacade& game, const string& input, bool expected = true) {
+        Result result = runCommand(game, input);
+        if (result.ok != expected) {
+            throw std::runtime_error("Неожиданный результат команды " + input);
         }
-        require(field.moveUnit(3, 1, 3, 2), "cavalry leaves swamp");
+        return result;
+    }
 
-        std::cout << "\n3. Четыре нейтральных объекта\n";
-        require(field.interactAt(1, 0) && !field.interactAt(1, 0), "one-shot chest");
-        std::cout << "Сундук. Личные ресурсы мечника " << sword->getResources() << ".\n";
-        require(field.moveUnit(1, 0, 1, 1) && field.interactAt(1, 1), "trap interaction");
-        std::cout << "Ловушка. У мечника " << sword->getHealth().getCurrent() << " HP.\n";
-        require(field.moveUnit(1, 1, 1, 2) && field.interactAt(1, 2), "source interaction");
-        std::cout << "Источник. У мечника " << sword->getHealth().getCurrent() << " HP.\n";
-        require(field.moveUnit(1, 2, 2, 1) && field.interactAt(2, 1), "first altar strategy");
-        require(field.moveUnit(2, 1, 2, 2), "free altar");
-        require(field.moveUnit(4, 0, 2, 1) && field.interactAt(2, 1), "second altar strategy");
-        std::cout << "Один алтарь. Защита мечника " << sword->getEffectiveArmor()
-                  << ", атака лучника " << bow->getEffectiveAttack() << ".\n";
+    void demonstrate(GameFacade& game) {
+        cout << "\n1. База и наём через прежние фабрики\n";
+        show(game, "stats base");
+        const string sword = std::to_string(show(game, "create unit swordsman at 1,0").id);
+        const string bow = std::to_string(show(game, "create unit longbowman at 3,1").id);
+        const string horse = std::to_string(show(game, "create unit horselancer at 4,0").id);
+        show(game, "stats units");
 
-        std::cout << "\n4. Поединок на соседних клетках и освобождение лимита\n";
-        for (int turn = 1; field.getUnit(2, 2); ++turn) {
-            std::cout << "Ход " << turn << '\n';
-            require(field.attackUnit(2, 1, 2, 2), "adjacent attack");
-            field.advanceTurn();
+        cout << "\n2. Лес, бой и лечение. Для конницы лес закрыт.\n";
+        show(game, "move unit " + horse + " to 2,1", false);
+        show(game, "move unit " + bow + " to 2,1");
+        show(game, "move unit " + sword + " to 1,1");
+        show(game, "attack unit " + sword + " target " + bow);
+        show(game, "heal unit " + sword + " target " + bow);
+        show(game, "turn");
+        show(game, "move unit " + bow + " to 2,2");
+        show(game, "interact unit " + bow);
+
+        cout << "\n3. Строительство, исследование и производство\n";
+        const string barracks = std::to_string(show(game, "build barracks at 3,3").id);
+        show(game, "research attack_upgrade");
+        show(game, "produce spearman in " + barracks);
+
+        cout << "\n4. Сундук, передача добычи и снабжение казармы\n";
+        show(game, "collect unit " + sword + " from 1");
+        show(game, "collect unit " + sword + " from 1", false);
+        show(game, "deposit unit " + sword);
+        show(game, "distribute wood to " + barracks + " 50");
+        show(game, "produce infantry in " + barracks);
+        show(game, "stats");
+    }
+
+    void play(GameFacade& game) {
+        cout << "\nРучное управление. Введите help для справки, stats для просмотра игры, exit для выхода.\n";
+        string input;
+        while (true) {
+            cout << "\nКоманда: ";
+            if (!std::getline(std::cin, input)) break;
+            Result result = runCommand(game, input);
+            if (result.quit) break;
         }
-        require(!base->removeUnit(swordId), "already released");
-        std::cout << "После гибели бойцов у базы " << base->getUnitCount() << ".\n";
-        require(base->createUnit(barracks, 2, 2, 2), "replacement recruit");
-        std::cout << "После найма копейщика " << base->getUnitCount()
-                  << " бойца. Остаток казны " << base->getResources() << ".\n";
-        field.display();
     }
 }
 
 int main(int argc, char* argv[]) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
 #endif
     try {
-        const std::string mode = argc > 1 ? argv[1] : "";
-        if (argc == 1) {
-            demonstrate();
-        } else if (argc == 2 && mode == "--lab1") {
+        const string mode = argc > 1 ? argv[1] : "";
+        if (argc > 2) {
+            std::cerr << "Укажите только один режим запуска.\n";
+            return 2;
+        }
+        if (argc == 1 || mode == "--demo" || mode == "--play") {
+            cout << "Лабораторная работа № 3. Управление игровым полем\n";
+            GameFacade game;
+            if (mode != "--play") demonstrate(game);
+            if (mode != "--demo") play(game);
+        } else if (mode == "--lab1") {
             runLab1();
-        } else if (argc == 2 && mode == "--test") {
+        } else if (mode == "--lab2") {
+            runLab2();
+        } else if (mode == "--test") {
             runChecks();
+            runLab3Checks();
         } else {
-            std::cerr << "Запуск: gamefield [--test | --lab1]\n";
+            std::cerr << "Запуск: gamefield [--demo | --play | --test | --lab1 | --lab2]\n";
             return 2;
         }
     } catch (const std::exception& error) {

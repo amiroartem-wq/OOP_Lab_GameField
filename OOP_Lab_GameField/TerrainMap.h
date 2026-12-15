@@ -17,7 +17,7 @@ public:
 
 private:
     struct Cell {
-        TerrainProxy terrain{terrainFor(TerrainKind::Plain)}; // внутри клетки terrain имеет тип прокси
+        TerrainProxy terrain{terrainFor(TerrainKind::Plain)};
         std::unique_ptr<NeutralObject> object;
 
         Cell() = default;

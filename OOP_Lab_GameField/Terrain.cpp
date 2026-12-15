@@ -4,6 +4,7 @@
 
 namespace {
     class Plain final : public Terrain {
+        bool canBuild() const noexcept override { return true; }
         bool canEnter(const Unit&) const noexcept override { return true; }
         double speedMultiplier(const Unit&) const noexcept override { return 1.0; }
         int defenseBonus(const Unit&) const noexcept override { return 0; }
@@ -45,8 +46,8 @@ const Terrain& terrainFor(TerrainKind kind) {
     throw std::invalid_argument("Unknown terrain kind");
 }
 
-bool TerrainProxy::canEnter(const Unit& unit) const noexcept { // сначала вызывается проверка от прокси
-    return unit.isAlive() && terrain->canEnter(unit); //  приоритетно проверчет живой вообще юнит или нет
+bool TerrainProxy::canEnter(const Unit& unit) const noexcept {
+    return unit.isAlive() && terrain->canEnter(unit);
 }
 
 double TerrainProxy::speedMultiplier(const Unit& unit) const noexcept {
